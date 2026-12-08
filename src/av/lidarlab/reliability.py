@@ -29,4 +29,21 @@ def reliability_flag(frame_stats, thresholds=None):
     else any below its ``degraded`` threshold -> DEGRADED; else NORMAL.
     """
     # Bonus C: write your code here (see README).
-    raise NotImplementedError("Bonus C")
+    limits = DEFAULT_THRESHOLDS if thresholds is None else thresholds
+    state = NORMAL
+
+    for signal in SIGNALS:
+        value = frame_stats.get(signal)
+
+        if value is None:
+            continue
+
+        threshold = limits[signal]
+
+        if value < threshold["unreliable"]:
+            return UNRELIABLE
+
+        if value < threshold["degraded"]:
+            state = DEGRADED
+
+    return state

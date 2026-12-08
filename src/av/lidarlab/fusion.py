@@ -32,7 +32,20 @@ def iou_2d(a, b) -> float:
     3. return ``inter / union``, or ``0.0`` when ``union <= 0`` (degenerate boxes).
     """
     # TODO 8: write your code here (see README).
-    raise NotImplementedError("TODO 8")
+    iw = min(a[2], b[2]) - max(a[0], b[0])
+    ih = min(a[3], b[3]) - max(a[1], b[1])
+
+    if iw <= 0 or ih <= 0:
+        return 0.0
+
+    inter = iw * ih
+
+    def area(q):
+        return max(0, q[2] - q[0]) * max(0, q[3] - q[1])
+
+    union = area(a) + area(b) - inter
+
+    return float(inter / union) if union > 0 else 0.0
 
 
 def box_2d(cam, b):

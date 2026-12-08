@@ -109,7 +109,67 @@ def ransac_ground(xyz, iters: int = 100, dist: float = 0.15, seed=1, max_range: 
         dict ``{normal [a, b, c], d, inliers (count of best RANSAC plane), candidates (m), height (n,) float32}``.
     """
     # TODO 2: write your code here (see README).
-    raise NotImplementedError("TODO 2")
+    p = np.asarray(xyz, dtype=np.float32).reshape(-1, 3).astype(float)
+    near = p[np.sum(p[:, :2] ** 2, axis=1) <= max_range ** 2]
+    cand = near[::max(1, len(near) // sample)]
+    m = len(cand)
+    rng = np.random.default_rng(seed)
+    best, count = None, -1
+
+    for _ in range(iters if m >= 3 else 0):
+        a, b, c = cand[rng.choice(m, 3, replace=False)]
+        normal = np.cross(b - a, c - a)
+        norm = np.linalg.norm(normal)
+
+        if norm < 1e-9:
+            continue
+
+        normal /= norm
+
+        if normal[2] < 0:
+            normal = -normal
+
+        if normal[2] < min_normal_z:
+            continue
+
+        d = -float(normal @ a)
+        residual = np.abs(np.sum(cand * normal, axis=1) + d)
+        k = int(np.count_nonzero(residual <= dist))
+
+        if k > count:
+            best, count = (normal, d), k
+
+    if best is None:
+        normal = np.array([0., 0., 1.])
+        d = -float(np.percentile(cand[:, 2], 5)) if m else 0.
+        count = 0
+    else:
+        normal, d = best
+
+    inliers = cand[np.abs(np.sum(cand * normal, axis=1) + d) <= dist]
+
+    if len(inliers) >= 3:
+        A = np.column_stack((inliers[:, :2], np.ones(len(inliers))))
+        coef, _, rank, _ = np.linalg.lstsq(A, inliers[:, 2], rcond=None)
+
+        if rank == 3:
+            a, b, c = coef
+            n = np.array([-a, -b, 1.])
+            norm = np.linalg.norm(n)
+
+            if n[2] / norm >= min_normal_z:
+                normal = n / norm
+                d = -float(c / norm)
+
+    height = (np.sum(p * normal, axis=1) + d).astype(np.float32)
+
+    return {
+        "normal": normal.tolist(),
+        "d": d,
+        "inliers": count,
+        "candidates": m,
+        "height": height,
+    }
 
 
 def plane_z(g, x, y):
